@@ -1,0 +1,32 @@
+<template>
+    <template lwc:if={propertyId}>
+        <lightning-card title="Similar Properties" icon-name="custom:custom85">
+            <template lwc:if={hasProperties}>
+                <div class="slds-grid slds-wrap slds-var-p-around_small">
+                    <template
+                        for:each={similarProperties.data}
+                        for:item="property"
+                    >
+                        <c-property-tile
+                            key={property.Id}
+                            property={property}
+                            onselected={handlePropertySelected}
+                            class="slds-col slds-var-m-around_xx-small"
+                        ></c-property-tile>
+                    </template>
+                </div>
+            </template>
+            <template lwc:elseif={similarProperties.data}>
+                <p class="slds-var-p-around_medium">
+                    No similar properties found.
+                </p>
+            </template>
+            <template lwc:if={similarProperties.error}>
+                <c-error-panel
+                    friendly-message="Error retrieving similar properties"
+                    errors={similarProperties.error}
+                ></c-error-panel>
+            </template>
+        </lightning-card>
+    </template>
+</template>

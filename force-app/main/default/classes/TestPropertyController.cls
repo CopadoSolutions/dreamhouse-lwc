@@ -138,4 +138,64 @@ private class TestPropertyController {
         Assert.areEqual(1, items.size());
         Assert.areEqual(MOCK_PICTURE_NAME, items[0].Title);
     }
+
+    @isTest
+    static void testGetSimilarProperties() {
+        Property__c currentProperty = new Property__c(
+            Name = 'Current',
+            City__c = 'San Francisco',
+            Price__c = 500000,
+            Beds__c = 3,
+            Baths__c = 2
+        );
+        Property__c lowerMatch = new Property__c(
+            Name = 'Lower Match',
+            City__c = 'San Francisco',
+            Price__c = 400000,
+            Beds__c = 2,
+            Baths__c = 1
+        );
+        Property__c higherMatch = new Property__c(
+            Name = 'Higher Match',
+            City__c = 'San Francisco',
+            Price__c = 600000,
+            Beds__c = 4,
+            Baths__c = 3
+        );
+        Property__c outsidePrice = new Property__c(
+            Name = 'Outside Price',
+            City__c = 'San Francisco',
+            Price__c = 100000,
+            Beds__c = 1,
+            Baths__c = 1
+        );
+        Property__c outsideCity = new Property__c(
+            Name = 'Outside City',
+            City__c = 'Oakland',
+            Price__c = 500000,
+            Beds__c = 3,
+            Baths__c = 2
+        );
+        insert new List<Property__c>{
+            currentProperty,
+            lowerMatch,
+            higherMatch,
+            outsidePrice,
+            outsideCity
+        };
+
+        Test.startTest();
+        List<Property__c> similar = PropertyController.getSimilarProperties(
+            currentProperty.Id
+        );
+        Test.stopTest();
+
+        Assert.areEqual(2, similar.size(), 'Expected only in-range matches');
+        Assert.areEqual(lowerMatch.Id, similar[0].Id);
+        Assert.areEqual(higherMatch.Id, similar[1].Id);
+        for (Property__c property : similar) {
+            Assert.areNotEqual(currentProperty.Id, property.Id);
+            Assert.areEqual('San Francisco', property.City__c);
+        }
+    }
 }

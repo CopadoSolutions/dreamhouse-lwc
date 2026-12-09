@@ -109,4 +109,59 @@ public with sharing class PropertyController {
             ORDER BY CreatedDate
         ];
     }
+
+    /**
+     * Endpoint that retrieves up to five similar properties in the same city
+     * whose price is within 20% of the given property, excluding that property.
+     * @param propertyId Property Id
+     * @return List of similar Property__c records ordered by price
+     */
+    @AuraEnabled(cacheable=true scope='global')
+    public static List<Property__c> getSimilarProperties(Id propertyId) {
+        if (propertyId == null) {
+            return new List<Property__c>();
+        }
+
+        List<Property__c> currentProperties = [
+            SELECT City__c, Price__c
+            FROM Property__c
+            WHERE Id = :propertyId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+        if (
+            currentProperties.isEmpty() ||
+            currentProperties[0].Price__c == null
+        ) {
+            return new List<Property__c>();
+        }
+
+        Property__c currentProperty = currentProperties[0];
+        Decimal minPrice = currentProperty.Price__c * 0.8;
+        Decimal maxPrice = currentProperty.Price__c * 1.2;
+        String city = currentProperty.City__c;
+
+        return [
+            SELECT
+                Id,
+                Name,
+                Address__c,
+                City__c,
+                State__c,
+                Description__c,
+                Price__c,
+                Baths__c,
+                Beds__c,
+                Thumbnail__c
+            FROM Property__c
+            WHERE
+                Id != :propertyId
+                AND City__c = :city
+                AND Price__c >= :minPrice
+                AND Price__c <= :maxPrice
+            WITH USER_MODE
+            ORDER BY Price__c
+            LIMIT 5
+        ];
+    }
 }
