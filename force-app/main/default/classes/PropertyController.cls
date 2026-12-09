@@ -1,6 +1,6 @@
 public with sharing class PropertyController {
     private static final Decimal DEFAULT_MAX_PRICE = 9999999;
-    private static final Integer DEFAULT_PAGE_SIZE = 1;
+    private static final Integer DEFAULT_PAGE_SIZE = 12;
 
     /**
      * Endpoint that retrieves a paged and filtered list of properties
@@ -19,7 +19,9 @@ public with sharing class PropertyController {
         Integer minBedrooms,
         Integer minBathrooms,
         Integer pageSize,
-        Integer pageNumber
+        Integer pageNumber,
+        String sortBy,
+        String sortDirection
     ) {
         // Normalize inputs
         Decimal safeMaxPrice = maxPrice ?? DEFAULT_MAX_PRICE;
@@ -27,51 +29,89 @@ public with sharing class PropertyController {
         Integer safeMinBathrooms = minBathrooms ?? 0;
         Integer safePageSize = pageSize ?? DEFAULT_PAGE_SIZE;
         Integer safePageNumber = pageNumber ?? 1;
+        Map<String, Schema.SObjectField> propertyFields = Schema.SObjectType.Property__c.fields.getMap();
+        String safeSortBy = propertyFields.containsKey('price__c')
+            ? 'Price__c'
+            : 'Name';
+        String safeSortDirection = 'ASC';
+
+        if (sortBy != null) {
+            if (
+                sortBy.equalsIgnoreCase('Beds__c') &&
+                propertyFields.containsKey('beds__c')
+            ) {
+                safeSortBy = 'Beds__c';
+            } else if (
+                sortBy.equalsIgnoreCase('Price__c') &&
+                propertyFields.containsKey('price__c')
+            ) {
+                safeSortBy = 'Price__c';
+            }
+        }
+        if (sortDirection != null && sortDirection.equalsIgnoreCase('DESC')) {
+            safeSortDirection = 'DESC';
+        }
 
         String searchPattern = '%' + searchKey + '%';
         Integer offset = (safePageNumber - 1) * safePageSize;
+        List<String> searchFields = new List<String>{ 'Name' };
+        if (propertyFields.containsKey('city__c')) {
+            searchFields.add('City__c');
+        }
+        String searchCondition = '(Name LIKE :searchPattern';
+        for (Integer i = 1; i < searchFields.size(); i++) {
+            searchCondition +=
+                ' OR ' +
+                searchFields[i] +
+                ' LIKE :searchPattern';
+        }
+        searchCondition += ')';
 
         PagedResult result = new PagedResult();
         result.pageSize = safePageSize;
         result.pageNumber = safePageNumber;
-        result.totalItemCount = [
-            SELECT COUNT()
-            FROM Property__c
-            WHERE
-                (Name LIKE :searchPattern
-                OR City__c LIKE :searchPattern
-                OR Tags__c LIKE :searchPattern)
-                AND Price__c <= :safeMaxPrice
-                AND Beds__c >= :safeMinBedrooms
-                AND Baths__c >= :safeMinBathrooms
-        ];
-        result.records = [
-            SELECT
-                Id,
-                Name,
-                Address__c,
-                City__c,
-                State__c,
-                Description__c,
-                Price__c,
-                Baths__c,
-                Beds__c,
-                Thumbnail__c,
-                Location__Latitude__s,
-                Location__Longitude__s
-            FROM Property__c
-            WHERE
-                (Name LIKE :searchPattern
-                OR City__c LIKE :searchPattern
-                OR Tags__c LIKE :searchPattern)
-                AND Price__c <= :safeMaxPrice
-                AND Beds__c >= :safeMinBedrooms
-                AND Baths__c >= :safeMinBathrooms
-            WITH USER_MODE
-            ORDER BY Price__c
-            LIMIT :safePageSize
-            OFFSET :offset
-        ];
+        List<String> filterConditions = new List<String>{ searchCondition };
+        if (propertyFields.containsKey('price__c')) {
+            filterConditions.add('Price__c <= :safeMaxPrice');
+        }
+        if (propertyFields.containsKey('beds__c')) {
+            filterConditions.add('Beds__c >= :safeMinBedrooms');
+        }
+        if (propertyFields.containsKey('baths__c')) {
+            filterConditions.add('Baths__c >= :safeMinBathrooms');
+        }
+        String countQuery =
+            'SELECT COUNT() FROM Property__c WHERE ' +
+            String.join(filterConditions, ' AND ');
+        result.totalItemCount = Database.countQuery(countQuery);
+        List<String> selectedFields = new List<String>{ 'Id', 'Name' };
+        List<String> optionalFields = new List<String>{
+            'Address__c',
+            'City__c',
+            'State__c',
+            'Description__c',
+            'Thumbnail__c',
+            'Price__c',
+            'Baths__c',
+            'Beds__c'
+        };
+        for (String optionalField : optionalFields) {
+            if (propertyFields.containsKey(optionalField.toLowerCase())) {
+                selectedFields.add(optionalField);
+            }
+        }
+        String recordsQuery =
+            'SELECT ' +
+            String.join(selectedFields, ', ') +
+            ' FROM Property__c WHERE ' +
+            String.join(filterConditions, ' AND ') +
+            ' ' +
+            'WITH USER_MODE ORDER BY ' +
+            safeSortBy +
+            ' ' +
+            safeSortDirection +
+            ' LIMIT :safePageSize OFFSET :offset';
+        result.records = Database.query(recordsQuery);
         return result;
     }
 
