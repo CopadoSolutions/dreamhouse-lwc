@@ -1,8 +1,6 @@
 public with sharing class PropertyController {
     private static final Decimal DEFAULT_MAX_PRICE = 9999999;
     private static final Integer DEFAULT_PAGE_SIZE = 1;
-    private static final Decimal SIMILAR_PRICE_TOLERANCE = 0.2;
-    private static final Integer SIMILAR_PROPERTY_LIMIT = 5;
 
     /**
      * Endpoint that retrieves a paged and filtered list of properties
@@ -78,52 +76,6 @@ public with sharing class PropertyController {
     }
 
     /**
-     * Endpoint that retrieves similar properties based on city and price range
-     * @param propertyId Property Id to find similar properties for
-     * @return List of up to 5 Property__c records in the same city with price within 20% of the given property
-     */
-    @AuraEnabled(cacheable=true)
-    public static List<Property__c> getSimilarProperties(Id propertyId) {
-        Property__c property = [
-            SELECT City__c, Price__c
-            FROM Property__c
-            WHERE Id = :propertyId
-            WITH USER_MODE
-            LIMIT 1
-        ];
-
-        Decimal price = property.Price__c ?? 0;
-        Decimal minPrice = price * 0.8;
-        Decimal maxPrice = price * 1.2;
-        String city = property.City__c;
-
-        return [
-            SELECT
-                Id,
-                Name,
-                Address__c,
-                City__c,
-                State__c,
-                Description__c,
-                Price__c,
-                Baths__c,
-                Beds__c,
-                Thumbnail__c,
-                Location__Latitude__s,
-                Location__Longitude__s
-            FROM Property__c
-            WHERE
-                Id != :propertyId
-                AND City__c = :city
-                AND Price__c >= :minPrice
-                AND Price__c <= :maxPrice
-            WITH USER_MODE
-            ORDER BY Price__c
-            LIMIT 5
-        ];
-    }
-
-    /**
      * Endpoint that retrieves pictures associated with a property
      * @param propertyId Property Id
      * @return List of ContentVersion holding the pictures
@@ -160,9 +112,9 @@ public with sharing class PropertyController {
 
     /**
      * Endpoint that retrieves up to five similar properties in the same city
-     * whose price is within 20% of the given property.
-     * @param propertyId Property Id to compare against
-     * @return Similar properties, excluding the given record, ordered by price
+     * whose price is within 20% of the given property, excluding that property.
+     * @param propertyId Property Id
+     * @return List of similar Property__c records ordered by price
      */
     @AuraEnabled(cacheable=true scope='global')
     public static List<Property__c> getSimilarProperties(Id propertyId) {
@@ -179,21 +131,15 @@ public with sharing class PropertyController {
         ];
         if (
             currentProperties.isEmpty() ||
-            currentProperties[0].City__c == null ||
             currentProperties[0].Price__c == null
         ) {
             return new List<Property__c>();
         }
 
         Property__c currentProperty = currentProperties[0];
-        Decimal minPrice =
-            currentProperty.Price__c -
-            (currentProperty.Price__c * SIMILAR_PRICE_TOLERANCE);
-        Decimal maxPrice =
-            currentProperty.Price__c +
-            (currentProperty.Price__c * SIMILAR_PRICE_TOLERANCE);
+        Decimal minPrice = currentProperty.Price__c * 0.8;
+        Decimal maxPrice = currentProperty.Price__c * 1.2;
         String city = currentProperty.City__c;
-        Integer similarLimit = SIMILAR_PROPERTY_LIMIT;
 
         return [
             SELECT
@@ -215,7 +161,7 @@ public with sharing class PropertyController {
                 AND Price__c <= :maxPrice
             WITH USER_MODE
             ORDER BY Price__c
-            LIMIT :similarLimit
+            LIMIT 5
         ];
     }
 }

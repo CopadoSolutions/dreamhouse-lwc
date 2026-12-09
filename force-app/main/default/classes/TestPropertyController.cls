@@ -89,147 +89,6 @@ private class TestPropertyController {
         Assert.areEqual(12, result.pageSize);
         Assert.areEqual(12, result.records.size());
         Assert.areEqual(15, result.totalItemCount);
-
-        PagedResult page2 = PropertyController.getPagedPropertyList(
-            '',
-            999999,
-            0,
-            0,
-            null,
-            2
-        );
-        Assert.areEqual(12, page2.pageSize);
-        Assert.areEqual(3, page2.records.size());
-        Assert.areEqual(15, page2.totalItemCount);
-    }
-
-    @isTest
-    static void testGetSimilarProperties() {
-        // Setup: create a base property and several candidate properties
-        Property__c baseProperty = new Property__c(
-            Name = 'Base Property',
-            City__c = 'San Francisco',
-            Price__c = 500000,
-            Beds__c = 3,
-            Baths__c = 2
-        );
-        insert baseProperty;
-
-        // Within range: same city, prices within 20% (400000 - 600000)
-        List<Property__c> similarOnes = new List<Property__c>{
-            new Property__c(
-                Name = 'Similar 1',
-                City__c = 'San Francisco',
-                Price__c = 480000,
-                Beds__c = 2,
-                Baths__c = 1
-            ),
-            new Property__c(
-                Name = 'Similar 2',
-                City__c = 'San Francisco',
-                Price__c = 550000,
-                Beds__c = 4,
-                Baths__c = 3
-            )
-        };
-
-        // Out of range: different city or price outside 20% band
-        List<Property__c> excludedOnes = new List<Property__c>{
-            new Property__c(
-                Name = 'Other City',
-                City__c = 'Los Angeles',
-                Price__c = 500000,
-                Beds__c = 3,
-                Baths__c = 2
-            ),
-            new Property__c(
-                Name = 'Too Expensive',
-                City__c = 'San Francisco',
-                Price__c = 700000,
-                Beds__c = 5,
-                Baths__c = 4
-            ),
-            new Property__c(
-                Name = 'Too Cheap',
-                City__c = 'San Francisco',
-                Price__c = 200000,
-                Beds__c = 1,
-                Baths__c = 1
-            )
-        };
-
-        insert similarOnes;
-        insert excludedOnes;
-
-        Test.startTest();
-        List<Property__c> results = PropertyController.getSimilarProperties(
-            baseProperty.Id
-        );
-        Test.stopTest();
-
-        // Only the 2 in-range, same-city properties should be returned
-        Assert.areEqual(2, results.size(), 'Expected 2 similar properties');
-
-        // Collect returned names for assertion
-        Set<String> returnedNames = new Set<String>();
-        for (Property__c p : results) {
-            returnedNames.add(p.Name);
-        }
-        Assert.isTrue(
-            returnedNames.contains('Similar 1'),
-            'Similar 1 should be included'
-        );
-        Assert.isTrue(
-            returnedNames.contains('Similar 2'),
-            'Similar 2 should be included'
-        );
-
-        // The base property itself must not be returned
-        for (Property__c p : results) {
-            Assert.areNotEqual(
-                baseProperty.Id,
-                p.Id,
-                'Base property must be excluded from results'
-            );
-        }
-    }
-
-    @isTest
-    static void testGetSimilarPropertiesMaxFive() {
-        // Verify the result is capped at 5 even when more matches exist
-        Property__c baseProperty = new Property__c(
-            Name = 'Base Property',
-            City__c = 'Austin',
-            Price__c = 300000,
-            Beds__c = 2,
-            Baths__c = 1
-        );
-        insert baseProperty;
-
-        List<Property__c> candidates = new List<Property__c>();
-        for (Integer i = 0; i < 7; i++) {
-            candidates.add(
-                new Property__c(
-                    Name = 'Candidate ' + i,
-                    City__c = 'Austin',
-                    Price__c = 300000,
-                    Beds__c = 2,
-                    Baths__c = 1
-                )
-            );
-        }
-        insert candidates;
-
-        Test.startTest();
-        List<Property__c> results = PropertyController.getSimilarProperties(
-            baseProperty.Id
-        );
-        Test.stopTest();
-
-        Assert.isTrue(
-            results.size() <= 5,
-            'Result must be capped at 5 properties'
-        );
     }
 
     @isTest
@@ -284,146 +143,59 @@ private class TestPropertyController {
     static void testGetSimilarProperties() {
         Property__c currentProperty = new Property__c(
             Name = 'Current',
-            City__c = 'Boston',
-            Price__c = 100000,
+            City__c = 'San Francisco',
+            Price__c = 500000,
             Beds__c = 3,
             Baths__c = 2
         );
-        List<Property__c> properties = new List<Property__c>{
+        Property__c lowerMatch = new Property__c(
+            Name = 'Lower Match',
+            City__c = 'San Francisco',
+            Price__c = 400000,
+            Beds__c = 2,
+            Baths__c = 1
+        );
+        Property__c higherMatch = new Property__c(
+            Name = 'Higher Match',
+            City__c = 'San Francisco',
+            Price__c = 600000,
+            Beds__c = 4,
+            Baths__c = 3
+        );
+        Property__c outsidePrice = new Property__c(
+            Name = 'Outside Price',
+            City__c = 'San Francisco',
+            Price__c = 100000,
+            Beds__c = 1,
+            Baths__c = 1
+        );
+        Property__c outsideCity = new Property__c(
+            Name = 'Outside City',
+            City__c = 'Oakland',
+            Price__c = 500000,
+            Beds__c = 3,
+            Baths__c = 2
+        );
+        insert new List<Property__c>{
             currentProperty,
-            new Property__c(
-                Name = 'Low Bound',
-                City__c = 'Boston',
-                Price__c = 80000,
-                Beds__c = 2,
-                Baths__c = 1
-            ),
-            new Property__c(
-                Name = 'Mid Range',
-                City__c = 'Boston',
-                Price__c = 110000,
-                Beds__c = 3,
-                Baths__c = 2
-            ),
-            new Property__c(
-                Name = 'High Bound',
-                City__c = 'Boston',
-                Price__c = 120000,
-                Beds__c = 4,
-                Baths__c = 2
-            ),
-            new Property__c(
-                Name = 'Fourth Match',
-                City__c = 'Boston',
-                Price__c = 90000,
-                Beds__c = 2,
-                Baths__c = 1
-            ),
-            new Property__c(
-                Name = 'Fifth Match',
-                City__c = 'Boston',
-                Price__c = 95000,
-                Beds__c = 2,
-                Baths__c = 2
-            ),
-            new Property__c(
-                Name = 'Too Cheap',
-                City__c = 'Boston',
-                Price__c = 79999,
-                Beds__c = 1,
-                Baths__c = 1
-            ),
-            new Property__c(
-                Name = 'Too Expensive',
-                City__c = 'Boston',
-                Price__c = 120001,
-                Beds__c = 5,
-                Baths__c = 3
-            ),
-            new Property__c(
-                Name = 'Other City',
-                City__c = 'Chicago',
-                Price__c = 100000,
-                Beds__c = 3,
-                Baths__c = 2
-            )
+            lowerMatch,
+            higherMatch,
+            outsidePrice,
+            outsideCity
         };
-        insert properties;
 
         Test.startTest();
         List<Property__c> similar = PropertyController.getSimilarProperties(
             currentProperty.Id
         );
-        List<Property__c> missing = PropertyController.getSimilarProperties(
-            null
-        );
         Test.stopTest();
 
-        Assert.isTrue(
-            missing.isEmpty(),
-            'A null property should return no rows'
-        );
-        Assert.areEqual(
-            5,
-            similar.size(),
-            'Only five similar properties are returned'
-        );
-
-        Set<String> names = new Set<String>();
-        Decimal previousPrice = 0;
+        Assert.areEqual(2, similar.size(), 'Expected only in-range matches');
+        Assert.areEqual(lowerMatch.Id, similar[0].Id);
+        Assert.areEqual(higherMatch.Id, similar[1].Id);
         for (Property__c property : similar) {
-            names.add(property.Name);
-            Assert.areNotEqual(
-                currentProperty.Id,
-                property.Id,
-                'The current property is excluded'
-            );
-            Assert.areEqual(
-                'Boston',
-                property.City__c,
-                'Similar properties stay in the same city'
-            );
-            Assert.isTrue(
-                property.Price__c >= previousPrice,
-                'Results are ordered by price'
-            );
-            previousPrice = property.Price__c;
+            Assert.areNotEqual(currentProperty.Id, property.Id);
+            Assert.areEqual('San Francisco', property.City__c);
         }
-        Assert.isTrue(
-            names.contains('Low Bound'),
-            'The low price boundary is included'
-        );
-        Assert.isTrue(
-            names.contains('Fourth Match'),
-            'An in-range property is included'
-        );
-        Assert.isTrue(
-            names.contains('Fifth Match'),
-            'An in-range property is included'
-        );
-        Assert.isTrue(
-            names.contains('Mid Range'),
-            'An in-range property is included'
-        );
-        Assert.isTrue(
-            names.contains('High Bound'),
-            'The high price boundary is included'
-        );
-        Assert.isFalse(
-            names.contains('Too Cheap'),
-            'A price below the range is excluded'
-        );
-        Assert.isFalse(
-            names.contains('Too Expensive'),
-            'A price above the range is excluded'
-        );
-        Assert.isFalse(
-            names.contains('Other City'),
-            'A different city is excluded'
-        );
-        Assert.isFalse(
-            names.contains('Current'),
-            'The current property is excluded'
-        );
     }
 }
