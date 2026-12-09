@@ -46,4 +46,9 @@ $RECYCLE.BIN/
 .agentia
 .claude
 .agents
+.copado
+AGENTS.md
 agents.md
+
+skills-lock.json
+.github/skills

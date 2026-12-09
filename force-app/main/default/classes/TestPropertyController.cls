@@ -64,7 +64,9 @@ private class TestPropertyController {
                 0,
                 0,
                 10,
-                1
+                1,
+                null,
+                null
             );
             Test.stopTest();
             Assert.areEqual(5, result.records.size());
@@ -82,13 +84,55 @@ private class TestPropertyController {
             0,
             0,
             null,
-            1
+            1,
+            null,
+            null
         );
         Test.stopTest();
 
         Assert.areEqual(12, result.pageSize);
         Assert.areEqual(12, result.records.size());
         Assert.areEqual(15, result.totalItemCount);
+    }
+
+    @isTest
+    static void testGetPagedPropertyListSortByPriceDescending() {
+        TestPropertyController.createProperties(5);
+
+        Test.startTest();
+        PagedResult result = PropertyController.getPagedPropertyList(
+            '',
+            999999,
+            0,
+            0,
+            10,
+            1,
+            'Price__c',
+            'DESC'
+        );
+        Test.stopTest();
+
+        Assert.areEqual(5, result.records.size());
+    }
+
+    @isTest
+    static void testGetPagedPropertyListSortByBedsAscending() {
+        TestPropertyController.createProperties(5);
+
+        Test.startTest();
+        PagedResult result = PropertyController.getPagedPropertyList(
+            '',
+            999999,
+            0,
+            0,
+            10,
+            1,
+            'Beds__c',
+            'ASC'
+        );
+        Test.stopTest();
+
+        Assert.areEqual(5, result.records.size());
     }
 
     @isTest
