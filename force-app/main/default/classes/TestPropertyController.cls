@@ -96,43 +96,36 @@ private class TestPropertyController {
     }
 
     @isTest
-    static void testGetPagedPropertyListSortByPriceDescending() {
-        TestPropertyController.createProperties(5);
+    static void testGetPagedPropertyListSortOptions() {
+        insert new List<Property__c>{
+            new Property__c(Name = 'Low', Price__c = 10000, Beds__c = 4, Baths__c = 2),
+            new Property__c(Name = 'High', Price__c = 30000, Beds__c = 2, Baths__c = 2),
+            new Property__c(Name = 'Middle', Price__c = 20000, Beds__c = 3, Baths__c = 2)
+        };
 
         Test.startTest();
-        PagedResult result = PropertyController.getPagedPropertyList(
-            '',
-            999999,
-            0,
-            0,
-            10,
-            1,
-            'Price__c',
-            'DESC'
+        PagedResult priceAscending = PropertyController.getPagedPropertyList(
+            '', 999999, 0, 0, 10, 1, 'Price__c', 'ASC'
+        );
+        PagedResult priceDescending = PropertyController.getPagedPropertyList(
+            '', 999999, 0, 0, 10, 1, 'Price__c', 'DESC'
+        );
+        PagedResult bedsAscending = PropertyController.getPagedPropertyList(
+            '', 999999, 0, 0, 10, 1, 'Beds__c', 'ASC'
+        );
+        PagedResult bedsDescending = PropertyController.getPagedPropertyList(
+            '', 999999, 0, 0, 10, 1, 'Beds__c', 'DESC'
+        );
+        PagedResult defaultSort = PropertyController.getPagedPropertyList(
+            '', 999999, 0, 0, 10, 1, 'Invalid__c', 'INVALID'
         );
         Test.stopTest();
 
-        Assert.areEqual(5, result.records.size());
-    }
-
-    @isTest
-    static void testGetPagedPropertyListSortByBedsAscending() {
-        TestPropertyController.createProperties(5);
-
-        Test.startTest();
-        PagedResult result = PropertyController.getPagedPropertyList(
-            '',
-            999999,
-            0,
-            0,
-            10,
-            1,
-            'Beds__c',
-            'ASC'
-        );
-        Test.stopTest();
-
-        Assert.areEqual(5, result.records.size());
+        Assert.areEqual(10000, ((Property__c) priceAscending.records[0]).Price__c);
+        Assert.areEqual(30000, ((Property__c) priceDescending.records[0]).Price__c);
+        Assert.areEqual(2, ((Property__c) bedsAscending.records[0]).Beds__c);
+        Assert.areEqual(4, ((Property__c) bedsDescending.records[0]).Beds__c);
+        Assert.areEqual(10000, ((Property__c) defaultSort.records[0]).Price__c);
     }
 
     @isTest
